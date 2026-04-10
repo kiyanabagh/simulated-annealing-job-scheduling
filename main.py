@@ -3,15 +3,15 @@ import math
 import itertools
 
 # -------------------------------
-# R2: compute makespan
+# R1: allocate ops to machines
 # -------------------------------
-def compute_makespan(job_sequence, proc_times, M):
+def allocate_ops_to_machines(job_sequence, proc_times, M):
     J = len(job_sequence)
     N = len(proc_times[0])
 
     machine_available = [0] * M
     job_available = [0] * J
-
+    schedule = []
     for j in job_sequence:
         for o in range(N):
             machine = o % M
@@ -22,8 +22,19 @@ def compute_makespan(job_sequence, proc_times, M):
 
             job_available[j] = end
             machine_available[machine] = end
+            schedule.append((j, o, machine, start, end))
+    return schedule
 
-    return max(job_available)
+
+# -------------------------------
+# R2: compute makespan
+# -------------------------------
+def compute_makespan(schedule):
+    max_end_time = 0
+    for entry in schedule:
+        if entry[4] > max_end_time:
+            max_end_time = entry[4]
+    return max_end_time
 
 
 # -------------------------------
@@ -41,7 +52,7 @@ def swap_neighbor(sequence):
 # -------------------------------
 def simulated_annealing(initial_seq, proc_times, M):
     current = initial_seq[:]
-    current_cost = compute_makespan(current, proc_times, M)
+    current_cost = compute_makespan(allocate_ops_to_machines(current, proc_times, M))
 
     best = current[:]
     best_cost = current_cost
@@ -52,7 +63,7 @@ def simulated_annealing(initial_seq, proc_times, M):
     while T > 1:
         for _ in range(300):   # more iterations
             neighbor = swap_neighbor(current)
-            neighbor_cost = compute_makespan(neighbor, proc_times, M)
+            neighbor_cost = compute_makespan(allocate_ops_to_machines(neighbor, proc_times, M))
 
             delta = neighbor_cost - current_cost
 
@@ -79,7 +90,7 @@ def brute_force_optimal(proc_times, M):
     best_seq = None
 
     for perm in itertools.permutations(range(J)):
-        cost = compute_makespan(list(perm), proc_times, M)
+        cost = compute_makespan(allocate_ops_to_machines(list(perm), proc_times, M))
 
         if cost < best_cost:
             best_cost = cost
@@ -122,6 +133,7 @@ if __name__ == "__main__":
 
     print("Gap:", best_cost - opt_cost)
 
+
     # -------------------------------
     # R4: Random Large Instance
     # -------------------------------
@@ -146,7 +158,45 @@ if __name__ == "__main__":
     random.shuffle(initial_sequence)
 
     # Compute initial makespan
-    initial_cost = compute_makespan(initial_sequence, proc_times, M)
+    initial_cost = compute_makespan(allocate_ops_to_machines(initial_sequence, proc_times, M))
+
+    # Run Simulated Annealing
+    best_seq, best_cost = simulated_annealing(initial_sequence, proc_times, M)
+
+    # Compute improvement
+    improvement = ((initial_cost - best_cost) / initial_cost) * 100
+
+    # Print results
+    print("Initial makespan:", initial_cost)
+    print("SA makespan:", best_cost)
+    print("Improvement (%):", round(improvement, 2))
+
+
+    # -------------------------------
+    # R5: Random Large Instance
+    # -------------------------------
+    def generate_instance(J, N, low=5, high=50):
+        return [[random.randint(low, high) for _ in range(N)] for _ in range(J)]
+
+
+    print("\n--- R5 ---")
+
+    # Fix seed for reproducibility
+    random.seed(42)
+
+    J = 50
+    N = 5
+    M = 3
+
+    # Generate random processing times
+    proc_times = generate_instance(J, N)
+
+    # Create random initial sequence
+    initial_sequence = list(range(J))
+    random.shuffle(initial_sequence)
+
+    # Compute initial makespan
+    initial_cost = compute_makespan(allocate_ops_to_machines(initial_sequence, proc_times, M))
 
     # Run Simulated Annealing
     best_seq, best_cost = simulated_annealing(initial_sequence, proc_times, M)
